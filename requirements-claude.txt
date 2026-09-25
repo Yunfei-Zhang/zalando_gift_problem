@@ -1,0 +1,4 @@
+# AI-drafted (Claude Code, Claude Opus 5.5). Author review: see DECISIONS.md.
+# Only for the Claude solver (step 5); the reference solver needs requirements.txt alone.
+-r requirements.txt
+anthropic==1.8.0

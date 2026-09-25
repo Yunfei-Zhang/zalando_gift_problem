@@ -111,6 +111,38 @@ The AI also added three checks beyond the agreed list, which the author approved
 - `python -m gift.robust` prints the report and writes `results/uncertainty.json` and two figures. It takes about a minute.
 - Method details the AI chose, approved by the author (log #47): the truth and the skipping rule in the winner's-curse check, the sample sizes and seed, the output file, the frontier line and the second figure, the list of most frequent winning sets, the tie-break on price (the higher chance wins), the window doubling, the positive-only draws used for item stability, the split of the 95% check by nominal chance with the sensitivity run on skipped data sets, and the tie counting in item stability.
 
+**The Claude solver (step 5).** This part is entirely the AI's work: the author accepted the AI's design without changes, noting that the Claude solver is Claude's own work, without the author's effort (log #51). The AI wrote `claude_solver/run.py` and `tests/test_claude_solver.py`. The script lets Claude (`claude-opus-5`, through the Claude API) solve the task blind, the way a candidate would:
+
+- **What Claude gets:**
+  - `task.md` word for word, with the two Google Drive links replaced by "(attached)";
+  - one sentence saying that the two data files are in its sandbox and asking it to call `submit_answer` when it has its answer;
+  - both data files, uploaded with the Files API into a Python sandbox (server-side code execution) where Claude can run its own code;
+  - one tool, `submit_answer`, with only the items, the total price and free-text notes.
+- **What it doesn't get:** there is no system prompt, and nothing hints at the reference solution's method (least squares, the variance, uncertainty, the 40 L margin).
+- **Settings:** adaptive thinking at high effort, streaming, up to 64,000 output tokens per response, and server-side refusal fallbacks (`fallbacks: "default"`), which re-route the request to another model only if Claude declines. Two further settings change neither what Claude does nor its answers:
+  - readable summaries of its reasoning are returned for the record;
+  - prompt caching makes the resent context cheaper.
+- **Loop:**
+  - a paused turn is resumed in the same sandbox;
+  - if Claude stops without calling `submit_answer`, it gets one reminder;
+  - a refusal or a cut-off response ends the run and is recorded;
+  - a network or server error part-way through a response is retried twice, then ends the run with everything received so far;
+  - if the fallback model takes over part-way through a response, the declined model's reasoning and unfinished tool calls are left out of the history, as the API requires, and only an answer from the model that finished is accepted.
+- **Saved** in `runs/claude/` **after every response**, so nothing paid for is lost:
+  - the prompt and settings;
+  - every response in full: Claude's code, its output and the reasoning summaries;
+  - the answer, with a check against `items.json` (known item names, no duplicates, claimed price equal to the items' prices);
+  - token usage, cost, and which model served each response.
+- **Tests:**
+  - with a fake client: the prompt is the task with only the links replaced and contains no hints; the request settings; the answer check; the cost formula; resuming in the same sandbox, repeated pauses, the reminder, refusals, cut-off responses, unreadable tool input, errors part-way through, the cost cap within a run, the history and answer rules after a fallback, and stopping the batch;
+  - through the real Claude SDK against a fake HTTP server: the beta endpoint and header, the request fields, the sandbox id on resume, the request id, and the history after a fallback.
+- **Commands:**
+  - `python -m claude_solver.run --dry-run` prints the request;
+  - `--smoke` runs a cheap setup check;
+  - `--runs 8` runs the paid runs.
+- **The paid runs stop** as soon as the total cost reaches `--max-cost-usd` (default $10), checked within a run as well as between runs. The batch also stops after any error or refusal, or if a run was served by a model other than `claude-opus-5`: after a fallback, the API may route later identical requests to the fallback model for about an hour.
+- **Dependencies:** the Claude SDK is in `requirements-claude.txt`, so reproducing the reference solution does not need it.
+
 ### Author's decisions
 
 **Data preparation (step 1):**
@@ -141,6 +173,10 @@ The AI also added three checks beyond the agreed list, which the author approved
 - The winner's-curse check is included (log #43, AI proposal approved by the author).
 - Item stability is kept in the write-up as a diagnostic. The AI recommended it; the author decided after seeing the results (log #44).
 - The figure of price against chance of fitting (log #45) and the one-line expected-price view (log #46) are included (both AI proposals approved by the author).
+
+**The Claude solver (step 5):**
+
+- The author accepted all of the AI's recommendations for the Claude solver, because it is Claude's own work, without the author's effort (log #51, AI proposal approved by the author). The 8 paid runs start only after the author's go-ahead (log #6).
 
 ## 3. Results and discussion
 
